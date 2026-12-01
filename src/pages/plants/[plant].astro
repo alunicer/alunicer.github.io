@@ -1,0 +1,150 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { Picture, getImage } from 'astro:assets';
+
+const images = import.meta.glob(
+  '/src/content/*/*/*.{jpg,jpeg,png,avif,webp}',
+  { eager: true }
+);
+
+export async function getStaticPaths() {
+  const plants = await getCollection('plants');
+  const plantNames = new Set<string>();
+  for (const p of plants) {
+    const parts = p.id.split('/');
+    if (parts.length >= 2) {
+      plantNames.add(parts[1]);
+    }
+  }
+  return Array.from(plantNames).map(plant => ({ params: { plant } }));
+}
+
+const { plant } = Astro.params;
+const allPlants = await getCollection('plants');
+const plantEntries = allPlants
+  .filter(p => p.id.split('/')[1] === plant)
+  .sort((a, b) => a.id.localeCompare(b.id));
+
+if (plantEntries.length === 0) {
+  return Astro.redirect('/months/');
+}
+
+function getImages(id: string) {
+  const prefix = `/src/content/${id}/`;
+  return Object.entries(images)
+    .filter(([path]) => path.startsWith(prefix))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([path, mod]) => ({
+      src: (mod as any).default,
+      name: path.split('/').pop(),
+    }));
+}
+
+const allEntriesWithImages = await Promise.all(
+  plantEntries.map(async entry => {
+    const month = entry.id.split('/')[0];
+    const imgs = getImages(entry.id);
+    const withFull = await Promise.all(
+      imgs.map(async (img, i) => {
+        const full = await getImage({
+          src: img.src,
+          width: 1600,
+          format: 'avif',
+        });
+        return { ...img, fullSrc: full.src, index: i + 1 };
+      })
+    );
+    return { month, entry, imgs: withFull };
+  })
+);
+
+const plantTitle = plantEntries[0].data.title;
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : import.meta.env.BASE_URL + '/';
+---
+<BaseLayout title={`${plantTitle} 的照片`}>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{plantTitle}</h1>
+      <p class="plant-desc" style="margin-top: 8px;">{plantEntries[0].data.description}</p>
+    </div>
+    
+    <!-- 智能返回：如果在站内有上一页，就回退上一页，否则回到月份总览 -->
+    <a 
+      href={`${base}months/`} 
+      onclick="if(document.referrer && document.referrer.includes(location.hostname)) { history.back(); return false; }" 
+      class="back-link"
+    >
+      ← 返回上一页
+    </a>
+  </div>
+
+  {allEntriesWithImages.map(({ month, entry, imgs }) => (
+    <section class="plant-month-group" style="margin-bottom: 48px;">
+      <div class="group-header" style="margin-bottom: 16px; border-bottom: 1px dashed var(--border-color); padding-bottom: 12px;">
+        
+        <!-- 月份标题变成可点击的，点击回到对应月份 -->
+        <h2 style="font-size: 1.2rem; margin: 0; display: flex; align-items: center; gap: 8px;">
+          <a href={`${base}months/${month}/`} style="color: var(--accent-green); text-decoration: none;">
+            {month} 月记录 →
+          </a>
+        </h2>
+        
+        <!-- 如果该月的简介和顶部的不一样，就单独展示 -->
+        {entry.data.description !== plantEntries[0].data.description && (
+          <p class="plant-desc" style="margin-top: 8px;">{entry.data.description}</p>
+        )}
+      </div>
+
+      <div class="photo-grid-full">
+        {imgs.map(img => (
+          <a
+            class="photo"
+            href={img.fullSrc}
+            data-full={img.fullSrc}
+            data-alt={`${plantTitle} ${img.index}`}
+            onclick="event.preventDefault()"
+          >
+            <Picture
+              src={img.src}
+              formats={['avif', 'webp']}
+              alt={`${plantTitle} ${img.index}`}
+              widths={[320, 480, 640, 960]}
+              sizes="(max-width: 600px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            />
+          </a>
+        ))}
+      </div>
+    </section>
+  ))}
+
+  <!-- 灯箱 -->
+  <dialog class="lightbox" id="lightbox">
+    <button class="lightbox-close" id="lightbox-close" aria-label="关闭">×</button>
+    <img id="lightbox-img" src="" alt="" />
+  </dialog>
+
+  <script>
+    const dialog = document.getElementById('lightbox') as HTMLDialogElement;
+    const img = document.getElementById('lightbox-img') as HTMLImageElement;
+    const closeBtn = document.getElementById('lightbox-close') as HTMLButtonElement;
+
+    document.querySelectorAll<HTMLAnchorElement>('.photo').forEach(a => {
+      a.addEventListener('click', () => {
+        img.src = a.dataset.full || '';
+        img.alt = a.dataset.alt || '';
+        dialog.showModal();
+      });
+    });
+
+    closeBtn.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => {
+      if (e.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      img.src = '';
+    });
+  </script>
+</BaseLayout>

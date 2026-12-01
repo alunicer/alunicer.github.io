@@ -1,0 +1,102 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { Picture, getImage } from 'astro:assets';
+
+const images = import.meta.glob(
+  '/src/content/*/*/*.{jpg,jpeg,png,avif,webp}',
+  { eager: true }
+);
+
+export async function getStaticPaths() {
+  const months = Array.from({ length: 12 }, (_, i) =>
+    String(i + 1).padStart(2, '0')
+  );
+  return months.map(month => ({ params: { month } }));
+}
+
+const { month } = Astro.params;
+
+const plants = (await getCollection('plants'))
+  .filter(p => p.id.startsWith(`${month}/`))
+  .sort((a, b) => a.id.localeCompare(b.id));
+
+function getImages(id: string) {
+  const prefix = `/src/content/${id}/`;
+  return Object.entries(images)
+    .filter(([path]) => path.startsWith(prefix))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([path, mod]) => ({
+      src: (mod as any).default,
+      name: path.split('/').pop(),
+    }));
+}
+
+const plantsWithImages = await Promise.all(
+  plants.map(async plant => {
+    const imgs = getImages(plant.id);
+    const withFull = await Promise.all(
+      imgs.map(async (img, i) => {
+        const full = await getImage({
+          src: img.src,
+          width: 1600,
+          format: 'avif',
+        });
+        return { ...img, fullSrc: full.src, index: i + 1 };
+      })
+    );
+    return { ...plant, imgs: withFull };
+  })
+);
+
+const monthLabel = String(Number(month));
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : import.meta.env.BASE_URL + '/';
+---
+<BaseLayout title={`${monthLabel} 月植物`} activeMonth={month}>
+  <div class="page-header">
+    <h1 class="page-title">{monthLabel} 月植物</h1>
+    <a href={`${base}months/`} class="back-link">← 返回月份总览</a>
+  </div>
+
+  {plantsWithImages.length === 0 && (
+    <div class="empty-state">该月暂无植物照片。</div>
+  )}
+
+  {plantsWithImages.map(plant => {
+    const plantSlug = plant.id.split('/')[1];
+    
+    // 关键修改：链接到带月份的植物路径
+    const plantUrl = `${base}months/${month}/${plantSlug}/`;
+
+    return (
+      <section class="plant-section" style="position: relative;">
+        <a href={plantUrl} class="card-overlay" aria-label={`查看 ${plant.data.title} 的全部照片`}></a>
+
+        <div class="plant-info">
+          <h2 class="plant-title">{plant.data.title}</h2>
+          <span class="plant-count">{plant.imgs.length} 张照片</span>
+          <p class="plant-desc">{plant.data.description}</p>
+          <span style="color: var(--accent-green); font-size: 0.9rem; margin-top: auto; padding-top: 16px; font-weight: 500;">
+            查看本月全部照片 →
+          </span>
+        </div>
+        
+        <div class="plant-images-wrap">
+          {plant.imgs.slice(0, 4).map(img => (
+            <div class="photo">
+              <Picture
+                src={img.src}
+                formats={['avif', 'webp']}
+                alt={`${plant.data.title} ${img.index}`}
+                widths={[320, 480, 640]}
+                sizes="(max-width: 860px) 33vw, 150px"
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  })}
+</BaseLayout>

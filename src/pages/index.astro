@@ -1,16 +1,35 @@
 ---
----
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+const plants = await getCollection('plants');
+const months = [...new Set(plants.map(p => p.id.split('/')[0]))].sort();
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : import.meta.env.BASE_URL + '/';
+---
+<BaseLayout title="植物图鉴">
+  <div class="splash">
+    <div class="spinner"></div>
+    <p>正在跳转到当前月份……</p>
+    <p><a href={`${base}months/`}>手动选择月份</a></p>
+  </div>
+
+  <script define:vars={{ months, base }}>
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    if (months.includes(mm)) {
+      window.location.replace(`${base}months/${mm}/`);
+    } else {
+      window.location.replace(`${base}months/`);
+    }
+  </script>
+
+  <noscript>
+    <ul>
+      {months.map(m => (
+        <li><a href={`${base}months/${m}/`}>{m} 月</a></li>
+      ))}
+    </ul>
+  </noscript>
+</BaseLayout>

@@ -1,0 +1,130 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { Picture, getImage } from 'astro:assets';
+
+const images = import.meta.glob(
+  '/src/content/*/*/*.{jpg,jpeg,png,avif,webp}',
+  { eager: true }
+);
+
+export async function getStaticPaths() {
+  const plants = await getCollection('plants');
+  return plants.map(p => {
+    const [month, plant] = p.id.split('/');
+    return { params: { month, plant } };
+  });
+}
+
+const { month, plant } = Astro.params;
+const allPlants = await getCollection('plants');
+const targetId = `${month}/${plant}`;
+const plantEntry = allPlants.find(p => p.id === targetId);
+
+if (!plantEntry) {
+  return Astro.redirect('/months/');
+}
+
+// 判断该植物是否在其他月份也有记录
+const otherMonths = allPlants.filter(p => 
+  p.id.split('/')[1] === plant && p.id.split('/')[0] !== month
+);
+const hasOtherMonths = otherMonths.length > 0;
+
+function getImages(id: string) {
+  const prefix = `/src/content/${id}/`;
+  return Object.entries(images)
+    .filter(([path]) => path.startsWith(prefix))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([path, mod]) => ({
+      src: (mod as any).default,
+      name: path.split('/').pop(),
+    }));
+}
+
+const imgs = getImages(plantEntry.id);
+const imgsWithFull = await Promise.all(
+  imgs.map(async (img, i) => {
+    const full = await getImage({
+      src: img.src,
+      width: 1600,
+      format: 'avif',
+    });
+    return { ...img, fullSrc: full.src, index: i + 1 };
+  })
+);
+
+const plantTitle = plantEntry.data.title;
+const monthLabel = String(Number(month));
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : import.meta.env.BASE_URL + '/';
+---
+<BaseLayout title={`${monthLabel}月 - ${plantTitle}`} activeMonth={month}>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">{plantTitle}</h1>
+      <p class="plant-desc" style="margin-top: 8px;">{plantEntry.data.description}</p>
+    </div>
+    
+    <div style="display: flex; gap: 16px; align-items: center;">
+      <a href={`${base}months/${month}/`} class="back-link">← 返回 {monthLabel} 月</a>
+    </div>
+  </div>
+
+  <div class="photo-grid-full">
+    {imgsWithFull.map(img => (
+      <a
+        class="photo"
+        href={img.fullSrc}
+        data-full={img.fullSrc}
+        data-alt={`${plantTitle} ${img.index}`}
+        onclick="event.preventDefault()"
+      >
+        <Picture
+          src={img.src}
+          formats={['avif', 'webp']}
+          alt={`${plantTitle} ${img.index}`}
+          widths={[320, 480, 640, 960]}
+          sizes="(max-width: 600px) 50vw, (max-width: 1024px) 33vw, 25vw"
+        />
+      </a>
+    ))}
+  </div>
+
+  <!-- 右下角：查看该植物所有照片（仅当其他月份有记录时显示） -->
+  {hasOtherMonths && (
+    <div class="bottom-right-action">
+      <a href={`${base}plants/${plant}/`} class="global-link-btn">
+        查看该植物所有照片
+      </a>
+    </div>
+  )}
+
+  <dialog class="lightbox" id="lightbox">
+    <button class="lightbox-close" id="lightbox-close" aria-label="关闭">×</button>
+    <img id="lightbox-img" src="" alt="" />
+  </dialog>
+
+  <script>
+    const dialog = document.getElementById('lightbox') as HTMLDialogElement;
+    const img = document.getElementById('lightbox-img') as HTMLImageElement;
+    const closeBtn = document.getElementById('lightbox-close') as HTMLButtonElement;
+
+    document.querySelectorAll<HTMLAnchorElement>('.photo').forEach(a => {
+      a.addEventListener('click', () => {
+        img.src = a.dataset.full || '';
+        img.alt = a.dataset.alt || '';
+        dialog.showModal();
+      });
+    });
+
+    closeBtn.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => {
+      if (e.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      img.src = '';
+    });
+  </script>
+</BaseLayout>
