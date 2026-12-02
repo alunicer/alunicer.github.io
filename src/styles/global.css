@@ -189,7 +189,6 @@ img { display: block; max-width: 100%; }
   margin: 0;
 }
 
-/* 新增的小标题样式 */
 .page-subtitle {
   color: var(--text-muted);
   font-size: 0.95rem;
@@ -346,6 +345,7 @@ img { display: block; max-width: 100%; }
   border-radius: var(--radius-sm);
   overflow: hidden;
   background-color: #000;
+  cursor: zoom-in;
 }
 
 .photo img { 
@@ -353,9 +353,11 @@ img { display: block; max-width: 100%; }
   height: 100%; 
   object-fit: cover; 
   transition: transform 0.4s ease, filter 0.4s ease; 
-  color: transparent; /* 隐藏加载时的 alt 文字 */
-  font-size: 0;       /* 双保险：让文字尺寸归零 */
+  color: transparent; 
+  font-size: 0;
 }
+
+.photo:hover img { transform: scale(1.05); filter: brightness(1.1); }
 
 /* ===== 植物详情页（[plant].astro）专用图片网格 ===== */
 .photo-grid-full {
@@ -398,28 +400,116 @@ img { display: block; max-width: 100%; }
 }
 .lightbox-close:hover { background: rgba(255, 255, 255, 0.2); }
 
-/* ===== 响应式调整 ===== */
+
+/* =================================================================
+   ===== 移动端响应式修复 (屏幕宽度小于 860px 时生效) =====
+   ================================================================= */
 @media (max-width: 860px) {
-  .app-layout { flex-direction: column; padding: 20px; }
-  .sidebar { width: 100%; position: static; flex-direction: row; align-items: flex-start; flex-wrap: wrap; }
-  .profile-card { display: flex; align-items: center; text-align: left; padding: 16px; gap: 16px; flex: 1; min-width: 280px; }
-  .profile-avatar { width: 80px; height: 80px; margin-bottom: 0; flex-shrink: 0; }
-  .profile-title::after { margin: 4px 0 0; }
-  .profile-nav { margin-left: auto; }
-  
-  .month-nav-bar { width: 100%; }
-  
-  .plant-section { flex-direction: column; }
-  
-  .plant-info { width: 100%; }
-  
-  .plant-images-wrap { 
-    width: 100%; 
-    grid-template-columns: repeat(4, 1fr); 
+  /* 页面整体布局 */
+  .app-layout {
+    flex-direction: column;
+    padding: 20px 16px;
+    gap: 24px;
+  }
+
+  /* ===== 资料卡保持横向，但优化间距 ===== */
+  .sidebar {
+    width: 100%;
+    position: static;
+  }
+
+  .profile-card {
+    display: flex;
+    align-items: center;
+    text-align: left;
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .profile-avatar {
+    width: 80px;
+    height: 80px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+
+  .profile-title::after {
+    margin: 4px 0 0;
+  }
+
+  .profile-bio {
+    margin-bottom: 0;
+    font-size: 0.85rem;
+    flex: 1;
+  }
+
+  /* 隐藏左侧的 1-12 月导航条 */
+  .month-nav-bar {
+    display: none;
+  }
+
+  /* ===== 问题2：修复“返回”按钮换行 ===== */
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .back-link {
+    white-space: nowrap; /* 强制不换行 */
+  }
+
+  /* ===== 问题1：修复首页 12 宫格变形 ===== */
+  .month-grid-square {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .month-square-card {
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .month-num {
+    font-size: 1.4rem;
+  }
+
+  .month-count {
+    font-size: 0.75rem;
+  }
+
+  /* ===== 问题3：修复植物图片冲出屏幕 ===== */
+  .plant-section {
+    flex-direction: column;
+    padding: 20px;
+    gap: 16px;
+  }
+
+  .plant-info {
+    width: 100%;
+  }
+
+  .plant-images-wrap {
+    width: 100%; /* 限制宽度 */
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
-@media (max-width: 600px) {
-  .plant-images-wrap { grid-template-columns: repeat(2, 1fr); }
-  .month-grid-square { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 480px) {
+  /* 更小屏幕下的细微调整 */
+  .month-grid-square {
+    gap: 10px;
+  }
+  .month-square-card {
+    padding: 8px;
+  }
+  .month-num {
+    font-size: 1.2rem;
+  }
 }
