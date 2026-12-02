@@ -400,11 +400,14 @@ img { display: block; max-width: 100%; }
 
 
 /* ===== 移动端专属修复（3列网格版） ===== */
+/* ===== 移动端终极修复（撑满屏幕 + 3列网格 + 横向头像） ===== */
 @media (max-width: 860px) {
+  /* 1. 整体布局撑满全屏 */
   .app-layout {
     flex-direction: column;
-    padding: 20px 16px;
+    padding: 16px;
     gap: 24px;
+    width: 100%;
   }
 
   .sidebar {
@@ -413,18 +416,55 @@ img { display: block; max-width: 100%; }
     gap: 16px;
   }
 
-  /* 月份网格改为 3 列 */
+  /* 2. 恢复你满意的横向头像卡片 */
+  .profile-card {
+    display: flex;
+    flex-direction: row; /* 强制横向 */
+    align-items: center;
+    text-align: left;
+    padding: 16px;
+    gap: 16px;
+  }
+  
+  .profile-avatar {
+    width: 72px;  /* 缩小头像 */
+    height: 72px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+  
+  .profile-title::after {
+    margin: 4px 0 0; /* 绿色短线居左 */
+  }
+
+  .profile-bio {
+    flex: 1;
+    margin-bottom: 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+
+  /* 隐藏不需要的导航 */
+  .profile-nav, .month-nav-bar {
+    display: none !important;
+  }
+
+  /* 3. 右侧内容区强制占满全宽 */
+  .main-content {
+    width: 100%;
+  }
+
+  /* 4. 首页 3×4 网格 */
   .month-grid-square {
-    grid-template-columns: repeat(3, 1fr); 
-    gap: 8px; 
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
     width: 100%;
   }
 
   .month-square-card {
     aspect-ratio: 1 / 1; 
     width: 100%;
-    border-radius: var(--radius-md); 
-    position: relative;
+    border-radius: var(--radius-md);
   }
 
   .month-bg-img {
@@ -434,28 +474,19 @@ img { display: block; max-width: 100%; }
     filter: blur(1px) brightness(0.7);
   }
 
-  .month-overlay {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: rgba(18, 20, 19, 0.3);
-  }
-
-  /* 缩小文字以适应 3 列的小卡片 */
+  /* 缩小字号，强制文字不换行、不溢出 */
   .month-num {
-    font-size: 1.1rem; 
+    font-size: 1.2rem; 
     line-height: 1.2;
   }
 
   .month-count {
-    font-size: 0.65rem; 
+    font-size: 0.6rem; 
     margin-top: 2px;
+    white-space: nowrap; /* 防止文字被挤成两行 */
   }
 
-  /* 详情页的“返回”按钮 */
+  /* 5. 详情页顶部标题与返回 */
   .page-header {
     flex-direction: column;
     align-items: flex-start;
@@ -467,11 +498,12 @@ img { display: block; max-width: 100%; }
     white-space: nowrap; 
   }
 
-  /* 植物卡片图片上下排布防止溢出 */
+  /* 6. 详情页植物卡片防溢出 */
   .plant-section {
     flex-direction: column; 
-    padding: 20px;
+    padding: 16px;
     gap: 16px;
+    width: 100%;
   }
 
   .plant-info {
@@ -481,10 +513,5 @@ img { display: block; max-width: 100%; }
   .plant-images-wrap {
     width: 100%; 
     grid-template-columns: repeat(2, 1fr); 
-  }
-  
-  /* 移动端隐藏侧边的 1-12 月导航条 */
-  .month-nav-bar {
-    display: none;
   }
 }
