@@ -8,6 +8,21 @@ const images = import.meta.glob(
   { eager: true }
 );
 
+const monthSubtitles: Record<string, string> = {
+  '01': '小寒至，大寒来。岁寒霜重，梅花暗香。',
+  '02': '立春至，雨水来。春雨连绵，草木萌动。',
+  '03': '惊蛰至，春分来。春雷唤醒，百花争艳。',
+  '04': '清明至，谷雨来。烟雨江南，绿意盎然。',
+  '05': '立夏至，小满来。初夏微热，绿荫初成。',
+  '06': '芒种至，夏至来。黄梅阴雨，栀子飘香。',
+  '07': '小暑至，大暑来。烈日炎炎，荷风送爽。',
+  '08': '立秋至，处暑来。伏天未尽，秋虎发威。',
+  '09': '白露至，秋分来。长夏未央，迟桂始香。',
+  '10': '寒露至，霜降来。天高云淡，秋风送爽。',
+  '11': '立冬至，小雪来。层林尽染，落叶知秋。',
+  '12': '大雪至，冬至来。岁暮天寒，静待雪落。'
+};
+
 export async function getStaticPaths() {
   const months = Array.from({ length: 12 }, (_, i) =>
     String(i + 1).padStart(2, '0')
@@ -50,14 +65,18 @@ const plantsWithImages = await Promise.all(
 );
 
 const monthLabel = String(Number(month));
+const subtitle = monthSubtitles[month] || '';
 const base = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : import.meta.env.BASE_URL + '/';
 ---
 <BaseLayout title={`${monthLabel} 月植物`} activeMonth={month}>
   <div class="page-header">
-    <h1 class="page-title">{monthLabel} 月植物</h1>
-    <a href={`${base}months/`} class="back-link">← 返回月份总览</a>
+    <div>
+      <h1 class="page-title">{monthLabel} 月</h1>
+      <p class="page-subtitle">{subtitle}</p>
+    </div>
+    <a href={`${base}months/`} class="back-link">← 返回</a>
   </div>
 
   {plantsWithImages.length === 0 && (
@@ -66,26 +85,35 @@ const base = import.meta.env.BASE_URL.endsWith('/')
 
   {plantsWithImages.map(plant => {
     const plantSlug = plant.id.split('/')[1];
-    
-    // 关键修改：链接到带月份的植物路径
     const plantUrl = `${base}months/${month}/${plantSlug}/`;
 
     return (
-      <section class="plant-section" style="position: relative;">
-        <a href={plantUrl} class="card-overlay" aria-label={`查看 ${plant.data.title} 的全部照片`}></a>
-
+      <section class="plant-section">
         <div class="plant-info">
-          <h2 class="plant-title">{plant.data.title}</h2>
-          <span class="plant-count">{plant.imgs.length} 张照片</span>
-          <p class="plant-desc">{plant.data.description}</p>
-          <span style="color: var(--accent-green); font-size: 0.9rem; margin-top: auto; padding-top: 16px; font-weight: 500;">
-            查看本月全部照片 →
-          </span>
+          <h2 class="plant-title">
+            <a href={plantUrl} style="color: inherit; text-decoration: none;">
+              {plant.data.title}
+            </a>
+          </h2>
+          
+          <p class="plant-desc" style="margin-top: 16px;">{plant.data.description}</p>
+          
+          {plant.imgs.length > 2 && (
+            <a href={plantUrl} style="color: var(--accent-green); font-size: 0.9rem; margin-top: auto; padding-top: 16px; font-weight: 500; text-decoration: none;">
+              查看全部 →
+            </a>
+          )}
         </div>
         
         <div class="plant-images-wrap">
-          {plant.imgs.slice(0, 4).map(img => (
-            <div class="photo">
+          {plant.imgs.slice(0, 2).map(img => (
+            <a
+              class="photo"
+              href={img.fullSrc}
+              data-full={img.fullSrc}
+              data-alt={`${plant.data.title} ${img.index}`}
+              onclick="event.preventDefault()"
+            >
               <Picture
                 src={img.src}
                 formats={['avif', 'webp']}
@@ -93,10 +121,37 @@ const base = import.meta.env.BASE_URL.endsWith('/')
                 widths={[320, 480, 640]}
                 sizes="(max-width: 860px) 33vw, 150px"
               />
-            </div>
+            </a>
           ))}
         </div>
       </section>
     );
   })}
+
+  <dialog class="lightbox" id="lightbox">
+    <button class="lightbox-close" id="lightbox-close" aria-label="关闭">×</button>
+    <img id="lightbox-img" src="" alt="" />
+  </dialog>
+
+  <script>
+    const dialog = document.getElementById('lightbox') as HTMLDialogElement;
+    const img = document.getElementById('lightbox-img') as HTMLImageElement;
+    const closeBtn = document.getElementById('lightbox-close') as HTMLButtonElement;
+
+    document.querySelectorAll<HTMLAnchorElement>('.photo').forEach(a => {
+      a.addEventListener('click', () => {
+        img.src = a.dataset.full || '';
+        img.alt = a.dataset.alt || '';
+        dialog.showModal();
+      });
+    });
+
+    closeBtn.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => {
+      if (e.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      img.src = '';
+    });
+  </script>
 </BaseLayout>
