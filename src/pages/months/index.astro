@@ -1,7 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
-import { getImage } from 'astro:assets';
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 
 const images = import.meta.glob(
   '/src/content/*/*/*.{jpg,jpeg,png,avif,webp}',
@@ -10,25 +11,18 @@ const images = import.meta.glob(
 
 const plants = await getCollection('plants');
 
-const monthData = new Map<string, { count: number, coverSrc: string | null }>();
+const monthData = new Map<string, { count: number, cover: ImageMetadata | null }>();
 
 for (const p of plants) {
   const m = p.id.split('/')[0];
-  const data = monthData.get(m) || { count: 0, coverSrc: null };
+  const data = monthData.get(m) || { count: 0, cover: null };
   data.count += 1;
   
-  if (!data.coverSrc) {
+  if (!data.cover) {
     const prefix = `/src/content/${p.id}/`;
     const firstImgPath = Object.keys(images).find(path => path.startsWith(prefix));
     if (firstImgPath) {
-      const img = await getImage({
-        src: (images[firstImgPath] as any).default,
-        width: 600,
-        height: 600,
-        fit: 'cover',
-        format: 'avif',
-      });
-      data.coverSrc = img.src;
+      data.cover = (images[firstImgPath] as any).default;
     }
   }
   monthData.set(m, data);
@@ -41,9 +35,10 @@ const months = Array.from({ length: 12 }, (_, i) => {
     key,
     label: String(i + 1),
     count: data?.count || 0,
-    cover: data?.coverSrc || null,
+    cover: data?.cover || null,
   };
 });
+const firstCoverKey = months.find(m => m.cover)?.key;
 
 const base = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
@@ -64,7 +59,16 @@ const base = import.meta.env.BASE_URL.endsWith('/')
         aria-disabled={count === 0 ? 'true' : undefined}
       >
         {cover ? (
-          <img src={cover} alt={`${label}月封面`} class="month-bg-img" />
+          <Picture
+            src={cover}
+            alt={`${label}月封面`}
+            class="month-bg-img"
+            formats={['avif', 'webp']}
+            widths={[240, 360, 480, 600]}
+            width={600}
+            sizes="(max-width: 860px) calc((100vw - 48px) / 3), (max-width: 1023px) calc((100vw - 380px) / 3), (max-width: 1199px) calc((100vw - 396px) / 4), 201px"
+            priority={key === firstCoverKey}
+          />
         ) : (
           <div class="month-bg-empty"></div>
         )}

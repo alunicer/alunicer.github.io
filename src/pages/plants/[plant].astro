@@ -30,6 +30,15 @@ if (plantEntries.length === 0) {
   return Astro.redirect('/months/');
 }
 
+// Keep these in sync with .photo-grid-full in global.css.
+const PHOTO_WIDTHS = [320, 480];
+const PHOTO_SIZES =
+  '(max-width: 639px) calc(50vw - 22px), ' +
+  '(max-width: 860px) calc(33.33vw - 19px), ' +
+  '(max-width: 1023px) calc(33.33vw - 124px), ' +
+  '(max-width: 1199px) calc(25vw - 96px), 204px';
+const LIGHTBOX_WIDTHS = [640, 960, 1280, 1600];
+
 function getImages(id: string) {
   const prefix = `/src/content/${id}/`;
   return Object.entries(images)
@@ -50,9 +59,17 @@ const allEntriesWithImages = await Promise.all(
         const full = await getImage({
           src: img.src,
           width: 1600,
+          widths: LIGHTBOX_WIDTHS,
           format: 'avif',
         });
-        return { ...img, fullSrc: full.src, index: i + 1 };
+        const aspectRatio = img.src.width / img.src.height;
+        return {
+          ...img,
+          fullSrc: full.src,
+          fullSrcSet: full.srcSet.attribute,
+          fullSizes: `min(92vw, ${(88 * aspectRatio).toFixed(1)}vh)`,
+          index: i + 1,
+        };
       })
     );
     return { month, entry, imgs: withFull };
@@ -104,15 +121,17 @@ const base = import.meta.env.BASE_URL.endsWith('/')
             class="photo"
             href={img.fullSrc}
             data-full={img.fullSrc}
+            data-full-srcset={img.fullSrcSet}
+            data-full-sizes={img.fullSizes}
             data-alt={`${plantTitle} ${img.index}`}
-            onclick="event.preventDefault()"
           >
             <Picture
               src={img.src}
+              width={480}
               formats={['avif', 'webp']}
               alt={`${plantTitle} ${img.index}`}
-              widths={[320, 480, 640, 960]}
-              sizes="(max-width: 600px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              widths={PHOTO_WIDTHS}
+              sizes={PHOTO_SIZES}
             />
           </a>
         ))}
@@ -130,13 +149,34 @@ const base = import.meta.env.BASE_URL.endsWith('/')
     const dialog = document.getElementById('lightbox') as HTMLDialogElement;
     const img = document.getElementById('lightbox-img') as HTMLImageElement;
     const closeBtn = document.getElementById('lightbox-close') as HTMLButtonElement;
+    const prefetched = new WeakSet<HTMLAnchorElement>();
+
+    function prefetchFull(a: HTMLAnchorElement) {
+      if (prefetched.has(a) || !a.dataset.full) return;
+      prefetched.add(a);
+      const pre = new Image();
+      if (a.dataset.fullSrcset) {
+        pre.srcset = a.dataset.fullSrcset;
+        pre.sizes = a.dataset.fullSizes || '92vw';
+      }
+      pre.src = a.dataset.full;
+    }
 
     document.querySelectorAll<HTMLAnchorElement>('.photo').forEach(a => {
-      a.addEventListener('click', () => {
-        img.src = a.dataset.full || '';
+      a.addEventListener('click', e => {
+        e.preventDefault();
+        const src = a.dataset.full || '';
+        if (!src) return;
+        if (a.dataset.fullSrcset) {
+          img.srcset = a.dataset.fullSrcset;
+          img.sizes = a.dataset.fullSizes || '92vw';
+        }
+        img.src = src;
         img.alt = a.dataset.alt || '';
         dialog.showModal();
       });
+      a.addEventListener('pointerdown', () => prefetchFull(a));
+      a.addEventListener('focus', () => prefetchFull(a));
     });
 
     closeBtn.addEventListener('click', () => dialog.close());
@@ -144,6 +184,8 @@ const base = import.meta.env.BASE_URL.endsWith('/')
       if (e.target === dialog) dialog.close();
     });
     dialog.addEventListener('close', () => {
+      img.removeAttribute('srcset');
+      img.removeAttribute('sizes');
       img.src = '';
     });
   </script>
