@@ -117,11 +117,11 @@ const base = import.meta.env.BASE_URL.endsWith('/')
     ))}
   </div>
 
-  <!-- 右下角：查看该植物所有照片（仅当其他月份有记录时显示） -->
+  <!-- 右下角：查看历史记录（仅当其他月份有记录时显示） -->
   {hasOtherMonths && (
     <div class="bottom-right-action">
       <a href={`${base}plants/${plant}/`} class="global-link-btn">
-        查看该植物所有照片
+        查看历史记录
       </a>
     </div>
   )}

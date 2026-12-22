@@ -202,6 +202,8 @@ img { display: block; max-width: 100%; }
   color: var(--text-muted);
 }
 .back-link:hover { color: var(--accent-green); }
+.back-link--accent,
+.global-link-btn { color: var(--accent-green); }
 
 /* ===== 总览页：带背景图的 12 宫格 ===== */
 .month-grid-square {
