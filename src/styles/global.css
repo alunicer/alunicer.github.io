@@ -109,10 +109,64 @@ img { display: block; max-width: 100%; }
 .profile-bio {
   color: var(--text-muted);
   font-size: 0.9rem;
-  margin: 0 0 20px;
+  margin: 0 0 14px;
   line-height: 1.8;
   letter-spacing: 0.02em;
 }
+
+.profile-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.profile-contact-label {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  letter-spacing: 0.03em;
+}
+
+.profile-email {
+  color: var(--accent-green);
+  overflow-wrap: anywhere;
+}
+
+.profile-email:hover {
+  color: var(--accent-green-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sidebar-updated {
+  margin: 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+}
+
+.sidebar-updated time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== 站点页脚 ===== */
+.site-footer {
+  margin-top: 16px;
+  padding: 20px 0 4px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.site-footer-copy { margin: 0; }
 
 .profile-nav { display: flex; justify-content: center; gap: 12px; }
 
@@ -439,11 +493,36 @@ img { display: block; max-width: 100%; }
     margin: 4px 0 0; /* 绿色短线居左 */
   }
 
-  .profile-bio {
+  .profile-info {
     flex: 1;
-    margin-bottom: 0;
-    font-size: 0.85rem;
+    min-width: 0;
+  }
+
+  .profile-title {
+    font-size: 1.15rem;
+    letter-spacing: 0.03em;
+  }
+
+  .profile-bio {
+    margin: 8px 0 0;
+    font-size: 0.82rem;
     line-height: 1.5;
+    letter-spacing: 0.01em;
+  }
+
+  .profile-contact {
+    justify-content: flex-start;
+    margin-top: 6px;
+  }
+
+  .sidebar-updated {
+    text-align: left;
+    padding-left: 4px;
+  }
+
+  .site-footer {
+    margin-top: 8px;
+    padding-top: 18px;
   }
 
   /* 隐藏不需要的导航 */

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
+import { SITE_TITLE } from '../consts';
 
 const plants = await getCollection('plants');
 const months = [...new Set(plants.map(p => p.id.split('/')[0]))].sort();
@@ -8,7 +9,7 @@ const base = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : import.meta.env.BASE_URL + '/';
 ---
-<BaseLayout title="植物图鉴">
+<BaseLayout title={SITE_TITLE}>
   <div class="splash">
     <div class="spinner"></div>
     <p>正在跳转到当前月份……</p>

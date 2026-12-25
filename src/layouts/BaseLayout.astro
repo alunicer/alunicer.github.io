@@ -1,21 +1,38 @@
 ---
 import '../styles/global.css';
+import { SITE_TITLE, SITE_EMAIL } from '../consts';
 
 interface Props {
   title: string;
   activeMonth?: string;
 }
 const { title, activeMonth } = Astro.props;
+const pageTitle = title === SITE_TITLE ? SITE_TITLE : `${title} | ${SITE_TITLE}`;
 const base = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : import.meta.env.BASE_URL + '/';
+
+// 构建/部署时的日期，按北京时间展示“最后更新时间”。
+const buildDateParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).formatToParts(new Date());
+const getDatePart = (type: string) =>
+  buildDateParts.find(part => part.type === type)?.value ?? '';
+const buildYear = getDatePart('year');
+const buildMonth = getDatePart('month');
+const buildDay = getDatePart('day');
+const lastUpdated = `${buildYear}年${Number(buildMonth)}月${Number(buildDay)}日`;
+const lastUpdatedIso = `${buildYear}-${buildMonth}-${buildDay}`;
 ---
 <!DOCTYPE html>
 <html lang="zh">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{title}</title>
+  <title>{pageTitle}</title>
 </head>
 <body>
   <div class="app-layout">
@@ -33,18 +50,24 @@ const base = import.meta.env.BASE_URL.endsWith('/')
           />
         </div>
         
-        <!-- 作者名字（原“植物图鉴”） -->
-        <h1 class="profile-title">
-          <a href={base}>alun</a>
-        </h1>
-        
-        <!-- 作者简介 -->
-        <p class="profile-bio">
-          看花却不认花，拍花却不识花，
-          按图索骥，略以小记。
-        </p>
-        
+        <div class="profile-info">
+          <!-- 网站标题 -->
+          <h1 class="profile-title">
+            <a href={base}>{SITE_TITLE}</a>
+          </h1>
 
+          <!-- 作者简介 -->
+          <p class="profile-bio">
+            看花却不认花，拍花却不识花，
+            按图索骥，略以小记。
+          </p>
+
+          <!-- 联系方式 -->
+          <p class="profile-contact">
+            <span class="profile-contact-label">个人邮箱</span>
+            <a class="profile-email" href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>
+          </p>
+        </div>
       </div>
 
       <!-- 月份横条导航（仅在具体月份页显示） -->
@@ -63,11 +86,18 @@ const base = import.meta.env.BASE_URL.endsWith('/')
           })}
         </div>
       )}
+
+      <p class="sidebar-updated">
+        最后更新：<time datetime={lastUpdatedIso}>{lastUpdated}</time>
+      </p>
     </aside>
 
     <!-- 右侧主内容 -->
     <main class="main-content">
       <slot />
+      <footer class="site-footer">
+        <p class="site-footer-copy">© {buildYear} {SITE_TITLE} · 保留所有权利</p>
+      </footer>
     </main>
   </div>
 </body>
