@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Lightbox from '../../components/Lightbox.astro';
 import { getCollection } from 'astro:content';
 import { Picture, getImage } from 'astro:assets';
 
@@ -77,6 +78,15 @@ const allEntriesWithImages = await Promise.all(
 );
 
 const plantTitle = plantEntries[0].data.title;
+const galleryImages = allEntriesWithImages.flatMap(group => group.imgs);
+const galleries = {
+  main: galleryImages.map(img => ({
+    src: img.fullSrc,
+    srcset: img.fullSrcSet,
+    sizes: img.fullSizes,
+    alt: `${plantTitle} ${img.index}`,
+  })),
+};
 const base = import.meta.env.BASE_URL.endsWith('/')
   ? import.meta.env.BASE_URL
   : import.meta.env.BASE_URL + '/';
@@ -120,10 +130,8 @@ const base = import.meta.env.BASE_URL.endsWith('/')
           <a
             class="photo"
             href={img.fullSrc}
-            data-full={img.fullSrc}
-            data-full-srcset={img.fullSrcSet}
-            data-full-sizes={img.fullSizes}
-            data-alt={`${plantTitle} ${img.index}`}
+            data-gallery="main"
+            data-index={galleryImages.indexOf(img)}
           >
             <Picture
               src={img.src}
@@ -139,54 +147,5 @@ const base = import.meta.env.BASE_URL.endsWith('/')
     </section>
   ))}
 
-  <!-- 灯箱 -->
-  <dialog class="lightbox" id="lightbox">
-    <button class="lightbox-close" id="lightbox-close" aria-label="关闭">×</button>
-    <img id="lightbox-img" src="" alt="" />
-  </dialog>
-
-  <script>
-    const dialog = document.getElementById('lightbox') as HTMLDialogElement;
-    const img = document.getElementById('lightbox-img') as HTMLImageElement;
-    const closeBtn = document.getElementById('lightbox-close') as HTMLButtonElement;
-    const prefetched = new WeakSet<HTMLAnchorElement>();
-
-    function prefetchFull(a: HTMLAnchorElement) {
-      if (prefetched.has(a) || !a.dataset.full) return;
-      prefetched.add(a);
-      const pre = new Image();
-      if (a.dataset.fullSrcset) {
-        pre.srcset = a.dataset.fullSrcset;
-        pre.sizes = a.dataset.fullSizes || '92vw';
-      }
-      pre.src = a.dataset.full;
-    }
-
-    document.querySelectorAll<HTMLAnchorElement>('.photo').forEach(a => {
-      a.addEventListener('click', e => {
-        e.preventDefault();
-        const src = a.dataset.full || '';
-        if (!src) return;
-        if (a.dataset.fullSrcset) {
-          img.srcset = a.dataset.fullSrcset;
-          img.sizes = a.dataset.fullSizes || '92vw';
-        }
-        img.src = src;
-        img.alt = a.dataset.alt || '';
-        dialog.showModal();
-      });
-      a.addEventListener('pointerdown', () => prefetchFull(a));
-      a.addEventListener('focus', () => prefetchFull(a));
-    });
-
-    closeBtn.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', e => {
-      if (e.target === dialog) dialog.close();
-    });
-    dialog.addEventListener('close', () => {
-      img.removeAttribute('srcset');
-      img.removeAttribute('sizes');
-      img.src = '';
-    });
-  </script>
+  <Lightbox galleries={galleries} />
 </BaseLayout>

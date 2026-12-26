@@ -1,0 +1,175 @@
+---
+interface GalleryImage {
+  src: string;
+  srcset: string;
+  sizes: string;
+  alt: string;
+}
+
+interface Props {
+  galleries: Record<string, GalleryImage[]>;
+}
+
+const { galleries } = Astro.props;
+---
+
+<dialog class="lightbox" id="lightbox" aria-label="照片预览">
+  <button class="lightbox-close" id="lightbox-close" type="button" aria-label="关闭">×</button>
+  <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="上一张" title="上一张（←）" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </button>
+  <img id="lightbox-img" alt="" />
+  <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="下一张" title="下一张（→）" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </button>
+  <div class="lightbox-counter" id="lightbox-counter" aria-live="polite" hidden></div>
+</dialog>
+
+<script type="application/json" id="lightbox-data" is:inline set:html={JSON.stringify(galleries)}></script>
+
+<script>
+  interface GalleryImage {
+    src: string;
+    srcset: string;
+    sizes: string;
+    alt: string;
+  }
+
+  const dialog = document.getElementById('lightbox') as HTMLDialogElement | null;
+  const img = document.getElementById('lightbox-img') as HTMLImageElement | null;
+  const closeBtn = document.getElementById('lightbox-close') as HTMLButtonElement | null;
+  const prevBtn = document.getElementById('lightbox-prev') as HTMLButtonElement | null;
+  const nextBtn = document.getElementById('lightbox-next') as HTMLButtonElement | null;
+  const counter = document.getElementById('lightbox-counter') as HTMLDivElement | null;
+  const data = document.getElementById('lightbox-data');
+
+  if (dialog && img && closeBtn && prevBtn && nextBtn && counter && data) {
+    let galleries: Record<string, GalleryImage[]> = {};
+    try {
+      galleries = JSON.parse(data.textContent || '{}');
+    } catch {
+      galleries = {};
+    }
+
+    let activeGallery: GalleryImage[] = [];
+    let activeIndex = 0;
+    const prefetched = new Set<string>();
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    function prefetch(item: GalleryImage | undefined) {
+      if (!item || !item.src || prefetched.has(item.src)) return;
+      prefetched.add(item.src);
+      const pre = new Image();
+      if (item.srcset) {
+        pre.srcset = item.srcset;
+        pre.sizes = item.sizes || '92vw';
+      }
+      pre.src = item.src;
+    }
+
+    function render(index: number) {
+      if (!activeGallery.length) return;
+      activeIndex = (index + activeGallery.length) % activeGallery.length;
+      const item = activeGallery[activeIndex];
+      if (!item) return;
+
+      if (item.srcset) {
+        img.srcset = item.srcset;
+        img.sizes = item.sizes || '92vw';
+      } else {
+        img.removeAttribute('srcset');
+        img.removeAttribute('sizes');
+      }
+      img.src = item.src;
+      img.alt = item.alt || '';
+
+      const hasMultiple = activeGallery.length > 1;
+      prevBtn.hidden = !hasMultiple;
+      nextBtn.hidden = !hasMultiple;
+      counter.hidden = !hasMultiple;
+      counter.textContent = hasMultiple ? `${activeIndex + 1} / ${activeGallery.length}` : '';
+
+      if (hasMultiple) {
+        // Warm the neighbouring images so clicking an arrow feels instant.
+        prefetch(activeGallery[(activeIndex + 1) % activeGallery.length]);
+        prefetch(activeGallery[(activeIndex - 1 + activeGallery.length) % activeGallery.length]);
+      }
+    }
+
+    function openGallery(galleryId: string, index: number) {
+      activeGallery = galleries[galleryId] || [];
+      if (!activeGallery.length) return;
+      if (!dialog.open) dialog.showModal();
+      render(index);
+    }
+
+    document.querySelectorAll<HTMLAnchorElement>('a.photo').forEach(anchor => {
+      const galleryId = anchor.dataset.gallery;
+      const index = Number(anchor.dataset.index || 0);
+      if (!galleryId) return;
+      const item = (galleries[galleryId] || [])[index];
+
+      anchor.addEventListener('click', event => {
+        event.preventDefault();
+        openGallery(galleryId, index);
+      });
+      anchor.addEventListener('pointerdown', () => prefetch(item));
+      anchor.addEventListener('focus', () => prefetch(item));
+    });
+
+    prevBtn.addEventListener('click', () => render(activeIndex - 1));
+    nextBtn.addEventListener('click', () => render(activeIndex + 1));
+    closeBtn.addEventListener('click', () => dialog.close());
+
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) dialog.close();
+    });
+
+    dialog.addEventListener('keydown', event => {
+      if (activeGallery.length < 2) return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        render(activeIndex - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        render(activeIndex + 1);
+      }
+    });
+
+    dialog.addEventListener('touchstart', event => {
+      if (event.target !== img || event.touches.length !== 1) return;
+      touchStartX = event.touches[0].clientX;
+      touchStartY = event.touches[0].clientY;
+    }, { passive: true });
+
+    dialog.addEventListener('touchend', event => {
+      if (activeGallery.length < 2 || event.changedTouches.length !== 1) return;
+      const dx = event.changedTouches[0].clientX - touchStartX;
+      const dy = event.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        render(activeIndex + (dx < 0 ? 1 : -1));
+      }
+    }, { passive: true });
+
+    dialog.addEventListener('close', () => {
+      // A fast close → reopen can deliver the previous close event after the
+      // dialog is already showing a new photo; don't wipe that new state.
+      if (dialog.open) return;
+      img.removeAttribute('srcset');
+      img.removeAttribute('sizes');
+      img.removeAttribute('src');
+      img.alt = '';
+      activeGallery = [];
+      activeIndex = 0;
+      prevBtn.hidden = true;
+      nextBtn.hidden = true;
+      counter.hidden = true;
+      counter.textContent = '';
+    });
+  }
+</script>
